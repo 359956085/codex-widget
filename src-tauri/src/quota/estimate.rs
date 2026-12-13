@@ -15,7 +15,7 @@ mod optimization_benchmark;
 
 use cache::EstimateCache;
 
-const PRICE_TABLE_AS_OF: &str = "2026-11-18";
+const PRICE_TABLE_AS_OF: &str = "2026-12-13";
 const WEEKLY_WINDOW_MINS: i64 = 10_080;
 const LOOKBACK_SECONDS: i64 = 16 * 24 * 60 * 60;
 const MAX_RESET_DISTANCE_SECONDS: i64 = 8 * 24 * 60 * 60;
@@ -32,6 +32,7 @@ struct ModelPrice {
     cached_input: f64,
     output: f64,
     cache_write_multiplier: Option<f64>,
+    long_context_priced: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, Hash, PartialEq, Eq)]
@@ -271,26 +272,22 @@ fn read_f64(value: &Value, keys: &[&str]) -> Option<f64> {
 
 fn price_token_usage(model: &str, usage: TokenUsage) -> Option<f64> {
     let price = model_price(model)?;
-    if usage.cache_write_input > 0 && price.cache_write_multiplier.is_none() {
+    let long_context = usage.input > LONG_CONTEXT_INPUT_TOKENS;
+    if long_context && !price.long_context_priced {
         return None;
     }
+    let cache_write_cost = if usage.cache_write_input > 0 {
+        usage.cache_write_input as f64 * (price.input * price.cache_write_multiplier?)
+    } else {
+        0.0
+    };
 
     let accounted_input = usage.cached_input.saturating_add(usage.cache_write_input);
     let uncached_input = usage.input.saturating_sub(accounted_input);
-    let input_multiplier = if usage.input > LONG_CONTEXT_INPUT_TOKENS {
-        2.0
-    } else {
-        1.0
-    };
-    let output_multiplier = if usage.input > LONG_CONTEXT_INPUT_TOKENS {
-        1.5
-    } else {
-        1.0
-    };
-    let cache_write_price = price.input * price.cache_write_multiplier.unwrap_or(0.0);
+    let (input_multiplier, output_multiplier) = if long_context { (2.0, 1.5) } else { (1.0, 1.0) };
     let input_cost = (uncached_input as f64 * price.input
         + usage.cached_input as f64 * price.cached_input
-        + usage.cache_write_input as f64 * cache_write_price)
+        + cache_write_cost)
         * input_multiplier;
     let output_cost = usage.output as f64 * price.output * output_multiplier;
     let cost = (input_cost + output_cost) / 1_000_000.0;
@@ -298,48 +295,56 @@ fn price_token_usage(model: &str, usage: TokenUsage) -> Option<f64> {
 }
 
 fn model_price(model: &str) -> Option<ModelPrice> {
-    let gpt_56 = |input, cached_input, output| ModelPrice {
+    let standard = |input, cached_input, output| ModelPrice {
         input,
         cached_input,
         output,
         cache_write_multiplier: Some(1.25),
+        long_context_priced: true,
     };
-    let gpt_54 = || ModelPrice {
-        input: 2.5,
-        cached_input: 0.25,
-        output: 15.0,
-        // GPT-5.4 没有独立缓存写入费率，写入仍按未命中的普通输入估算。
-        cache_write_multiplier: Some(1.0),
+    let no_write_price = |input, cached_input, output| ModelPrice {
+        cache_write_multiplier: None,
+        ..standard(input, cached_input, output)
+    };
+    // 未公布长上下文费率时，不能用短上下文价格推算。
+    let short_only = |price| ModelPrice {
+        long_context_priced: false,
+        ..price
     };
 
-    match model {
-        "gpt-6.2-sol" => Some(gpt_56(2.0, 0.1, 10.0)),
-        "gpt-6.2-astra" => Some(gpt_56(8.0, 0.4, 40.0)),
-        "gpt-6-astra" => Some(ModelPrice {
-            input: 10.0,
-            cached_input: 1.0,
-            output: 50.0,
-            cache_write_multiplier: Some(1.25),
-        }),
-        "gpt-6.1-sol" => Some(gpt_56(2.0, 0.1, 10.0)),
-        "gpt-6.1-terra" => Some(gpt_56(1.0, 0.05, 5.0)),
-        "gpt-6-sol" => Some(gpt_56(2.0, 0.2, 10.0)),
-        "gpt-6-luna" => Some(gpt_56(0.1, 0.01, 0.5)),
-        "gpt-5.6" | "gpt-5.6-sol" => Some(gpt_56(4.0, 0.4, 20.0)),
-        "gpt-5.6-terra" => Some(gpt_56(2.0, 0.2, 12.0)),
-        "gpt-5.6-luna" => Some(gpt_56(0.2, 0.02, 1.2)),
-        "gpt-5.4" | "gpt-5.4-2026-03-05" | "codex-auto-review" => Some(gpt_54()),
-        "gpt-5.5" | "gpt-5.5-2026-04-23" => Some(ModelPrice {
-            input: 5.0,
-            cached_input: 0.5,
-            output: 30.0,
-            cache_write_multiplier: None,
-        }),
-        _ if model.starts_with("gpt-5.6-sol-") => Some(gpt_56(4.0, 0.4, 20.0)),
-        _ if model.starts_with("gpt-5.6-terra-") => Some(gpt_56(2.0, 0.2, 12.0)),
-        _ if model.starts_with("gpt-5.6-luna-") => Some(gpt_56(0.2, 0.02, 1.2)),
-        _ => None,
-    }
+    Some(match model {
+        "gpt-6.3-astra"
+        | "gpt-6.2-astra"
+        | "gpt-6.3-astra-healthcare"
+        | "gpt-6.2-astra-healthcare"
+        | "gpt-6.2-astra-law" => standard(8.0, 0.4, 40.0),
+        "gpt-6.2-sol" | "gpt-6.1-sol" | "gpt-6.2-sol-healthcare" => standard(2.0, 0.1, 10.0),
+        "gpt-6.1-terra" | "gpt-6.1-terra-healthcare" => standard(1.0, 0.05, 5.0),
+        "gpt-6-astra" | "gpt-6-rosalind" => standard(10.0, 1.0, 50.0),
+        "gpt-6-sol" => standard(2.0, 0.2, 10.0),
+        "gpt-6-luna" | "gpt-6-luna-healthcare" => standard(0.1, 0.01, 0.5),
+        "gpt-6-astra-law" | "gpt-6-astra-healthcare" => no_write_price(10.0, 1.0, 50.0),
+        "gpt-6.1-sol-healthcare" => no_write_price(2.0, 0.1, 10.0),
+        "gpt-6-cyber" => standard(20.0, 2.0, 100.0),
+        "gpt-5.6-cyber" => short_only(standard(12.5, 1.25, 75.0)),
+        "gpt-5.5-cyber-preview" => short_only(no_write_price(12.5, 1.25, 75.0)),
+        "gpt-rosalind-research" | "gpt-rosalind-discovery" => {
+            short_only(no_write_price(5.0, 0.5, 25.0))
+        }
+        "gpt-5.6" | "gpt-5.6-sol" => standard(4.0, 0.4, 20.0),
+        "gpt-5.6-terra" => standard(2.0, 0.2, 12.0),
+        "gpt-5.6-luna" => standard(0.2, 0.02, 1.2),
+        // GPT-5.4 写入仍按未命中的普通输入估算。
+        "gpt-5.4" | "gpt-5.4-2026-03-05" | "codex-auto-review" => ModelPrice {
+            cache_write_multiplier: Some(1.0),
+            ..standard(2.5, 0.25, 15.0)
+        },
+        "gpt-5.5" | "gpt-5.5-2026-04-23" => no_write_price(5.0, 0.5, 30.0),
+        _ if model.starts_with("gpt-5.6-sol-") => standard(4.0, 0.4, 20.0),
+        _ if model.starts_with("gpt-5.6-terra-") => standard(2.0, 0.2, 12.0),
+        _ if model.starts_with("gpt-5.6-luna-") => standard(0.2, 0.02, 1.2),
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
@@ -1034,6 +1039,7 @@ mod tests {
         for (model, expected) in [
             ("gpt-6.2-sol", 0.01),
             ("gpt-6.2-astra", 0.04),
+            ("gpt-6.3-astra", 0.04),
             ("gpt-6.1-terra", 0.005),
             ("gpt-6.1-sol", 0.01),
             ("gpt-6-sol", 0.02),
@@ -1045,9 +1051,10 @@ mod tests {
     }
 
     #[test]
-    fn gpt_6_2混合计费含缓存写入且严格应用长上下文边界() {
+    fn gpt_6_2和6_3混合计费含缓存写入且严格应用长上下文边界() {
         for (model, expected_costs) in [
             ("gpt-6.2-sol", [0.458, 1.066, 0.502, 0.954_004]),
+            ("gpt-6.3-astra", [1.832, 4.264, 2.008, 3.816_016]),
             ("gpt-6.2-astra", [1.832, 4.264, 2.008, 3.816_016]),
         ] {
             for ((input, output), expected) in [
@@ -1066,18 +1073,151 @@ mod tests {
     }
 
     #[test]
-    fn gpt_6_2仅识别正式模型名() {
-        for model in ["gpt-6.2-sol", "gpt-6.2-astra"] {
+    fn gpt_6_2和6_3仅识别正式模型名() {
+        for model in ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"] {
             assert!(model_price(model).is_some());
-            for suffix in ["-fast", "-ultrafast", "-pro", "-2026-11-18"] {
+            for suffix in ["-fast", "-ultrafast", "-pro", "-2026-11-18", "-2026-12-13"] {
                 assert_eq!(
                     price_token_usage(&format!("{model}{suffix}"), usage(1000, 0, 0, 100)),
                     None
                 );
             }
         }
-        for model in ["gpt6.2", "gpt-6.2", "GPT-6.2 Sol", "GPT-6.2 Astra"] {
+        for model in [
+            "gpt6.3",
+            "gpt-6.3",
+            "GPT-6.3 Astra",
+            "gpt-6.3-sol",
+            "gpt6.2",
+            "gpt-6.2",
+            "GPT-6.2 Sol",
+            "GPT-6.2 Astra",
+        ] {
             assert_eq!(price_token_usage(model, usage(1000, 0, 0, 100)), None);
+        }
+    }
+
+    #[test]
+    fn 行业模型逐项计费并区分缺失的写入和长上下文价格() {
+        // 每百万 Token 的输入、缓存读取、30 分钟写入、输出价格，以及是否公布长上下文价。
+        for (model, input, read, write, output, long_priced) in [
+            ("gpt-6-cyber", 20.00, 2.00, Some(25.00), 100.00, true),
+            ("gpt-5.6-cyber", 12.50, 1.25, Some(15.625), 75.00, false),
+            ("gpt-5.5-cyber-preview", 12.50, 1.25, None, 75.00, false),
+            ("gpt-6-rosalind", 10.00, 1.00, Some(12.50), 50.00, true),
+            ("gpt-rosalind-research", 5.00, 0.50, None, 25.00, false),
+            ("gpt-rosalind-discovery", 5.00, 0.50, None, 25.00, false),
+            ("gpt-6.2-astra-law", 8.00, 0.40, Some(10.00), 40.00, true),
+            ("gpt-6-astra-law", 10.00, 1.00, None, 50.00, true),
+            (
+                "gpt-6.3-astra-healthcare",
+                8.00,
+                0.40,
+                Some(10.00),
+                40.00,
+                true,
+            ),
+            (
+                "gpt-6.2-astra-healthcare",
+                8.00,
+                0.40,
+                Some(10.00),
+                40.00,
+                true,
+            ),
+            (
+                "gpt-6.2-sol-healthcare",
+                2.00,
+                0.10,
+                Some(2.50),
+                10.00,
+                true,
+            ),
+            ("gpt-6-astra-healthcare", 10.00, 1.00, None, 50.00, true),
+            ("gpt-6.1-sol-healthcare", 2.00, 0.10, None, 10.00, true),
+            (
+                "gpt-6.1-terra-healthcare",
+                1.00,
+                0.05,
+                Some(1.25),
+                5.00,
+                true,
+            ),
+            ("gpt-6-luna-healthcare", 0.10, 0.01, Some(0.125), 0.50, true),
+        ] {
+            for (tokens, expected) in [
+                (usage(100_000, 0, 0, 0), Some(input / 10.0)),
+                (usage(100_000, 100_000, 0, 0), Some(read / 10.0)),
+                (usage(100_000, 0, 100_000, 0), write.map(|w| w / 10.0)),
+                (usage(0, 0, 0, 100_000), Some(output / 10.0)),
+                (usage(272_000, 0, 0, 0), Some(0.272 * input)),
+                (
+                    usage(272_001, 0, 0, 0),
+                    long_priced.then_some(0.544_002 * input),
+                ),
+                (
+                    usage(300_000, 100_000, 0, 20_000),
+                    long_priced.then_some(0.4 * input + 0.2 * read + 0.03 * output),
+                ),
+                (
+                    usage(300_000, 0, 100_000, 0),
+                    write.filter(|_| long_priced).map(|w| 0.4 * input + 0.2 * w),
+                ),
+            ] {
+                let actual = price_token_usage(model, tokens);
+                match expected {
+                    Some(cost) => assert!(
+                        actual.is_some_and(|v| (v - cost).abs() < 1e-9),
+                        "{model} {tokens:?}: {actual:?}"
+                    ),
+                    None => assert_eq!(actual, None, "{model} {tokens:?}"),
+                }
+            }
+            assert!(model_price(&format!("{model}-fast")).is_none());
+        }
+    }
+
+    #[test]
+    fn 行业模型缺价日志中断当前区间且后续可恢复计价() {
+        for (model, input, write, expected) in [
+            ("gpt-6-astra-law", 100_000, 1, 100.0),
+            ("gpt-5.6-cyber", 272_001, 0, 125.0),
+        ] {
+            // 3% 到 6% 的权重过半，若混入 2% 时未结算的费用，中位数就会偏高。
+            let events = [0, 1, 2, 2, 3, 3, 3, 3, 6, 7]
+                .into_iter()
+                .enumerate()
+                .map(|(index, percent)| {
+                    let (input, write) = if index == 4 {
+                        (input, write)
+                    } else {
+                        (100_000, 0)
+                    };
+                    let record = json!({
+                        "timestamp": format!("1970-01-01T00:16:4{index}Z"),
+                        "type": "event_msg",
+                        "payload": {
+                            "type": "token_count",
+                            "info": { "last_token_usage": {
+                                "input_tokens": input, "cache_write_input_tokens": write
+                            }},
+                            "rate_limits": { "secondary": {
+                                "window_minutes": WEEKLY_WINDOW_MINS,
+                                "used_percent": percent, "resets_at": 10_000
+                            }}
+                        }
+                    });
+                    let event = parse_usage_event(&record, Some(model)).unwrap();
+                    assert_eq!(event.cost_usd.is_none(), index == 4);
+                    event
+                })
+                .collect();
+            let current = estimate_from_events(events, 10_000).current.unwrap();
+            assert_eq!(current.status, EstimateStatus::Ready);
+            assert_eq!(current.unpriced_event_count, 2);
+            assert_eq!(current.sample_count, 3);
+            assert_eq!(current.percent_span, 5);
+            assert_eq!(current.full_quota_usd, Some(expected));
         }
     }
 
@@ -1610,6 +1750,8 @@ mod tests {
         for (model, expected) in [
             ("gpt-6.2-sol", 45.8),
             ("gpt-6.2-astra", 183.2),
+            ("gpt-6.3-astra", 183.2),
+            ("gpt-6.3-astra-healthcare", 183.2),
             ("gpt-6-astra", 233.0),
             ("gpt-6.1-sol", 45.8),
             ("gpt-6.1-terra", 22.9),
@@ -1666,7 +1808,7 @@ mod tests {
             drop(file);
 
             let estimate = estimate_from_home(codex_home.path(), reset_at, 1_010).unwrap();
-            assert_eq!(estimate.price_table_as_of, "2026-11-18");
+            assert_eq!(estimate.price_table_as_of, "2026-12-13");
             let current = estimate.current.unwrap();
             assert_eq!(current.status, EstimateStatus::Ready);
             assert_eq!(current.sample_count, 3);

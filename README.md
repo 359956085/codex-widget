@@ -107,24 +107,49 @@ Codex 额度小组件是一个桌面悬浮工具。它通过本机已登录的 C
 
 #### 内置价格表
 
-价格表日期：`2026-11-18`。价格单位均为“美元 / 百万 Token”，列顺序为输入、缓存输入、输出。
+价格表更新于 `2026-12-13`。下表为标准 API 短上下文价格，单位为美元／百万 Token。
 
-| 模型 | 输入 | 缓存输入 | 输出 |
-|---|---:|---:|---:|
-| [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | 2 | 0.10 | 10 |
-| [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | 8 | 0.40 | 40 |
-| [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) | 10 | 1 | 50 |
-| [GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) | 2 | 0.10 | 10 |
-| [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | 1 | 0.05 | 5 |
-| [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) | 2 | 0.20 | 10 |
-| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 0.10 | 0.01 | 0.50 |
-| [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) | 4 | 0.4 | 20 |
-| [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) | 2 | 0.2 | 12 |
-| [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) | 0.2 | 0.02 | 1.2 |
-| [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5) | 5 | 0.5 | 30 |
-| [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | 2.5 | 0.25 | 15 |
+| 模型 | 输入 | 缓存读取 | 缓存写入（30 分钟） | 输出 |
+|---|---:|---:|---:|---:|
+| [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) | 8 | 0.40 | 10 | 40 |
+| [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | 2 | 0.10 | 2.50 | 10 |
+| [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | 8 | 0.40 | 10 | 40 |
+| [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) | 10 | 1 | 12.50 | 50 |
+| [GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) | 2 | 0.10 | 2.50 | 10 |
+| [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | 1 | 0.05 | 1.25 | 5 |
+| [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) | 2 | 0.20 | 2.50 | 10 |
+| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 0.10 | 0.01 | 0.125 | 0.50 |
+| [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) | 4 | 0.4 | 5 | 20 |
+| [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) | 2 | 0.2 | 2.50 | 12 |
+| [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) | 0.2 | 0.02 | 0.25 | 1.2 |
+| [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5) | 5 | 0.5 | 缺价 | 30 |
+| [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | 2.5 | 0.25 | 2.50 | 15 |
 
-GPT-6 系列仅匹配正式模型名。GPT-6.2 Sol（`gpt-6.2-sol`）的缓存读取价格为 `0.10`、缓存写入价格为 `2.50`；GPT-6.2 Astra（`gpt-6.2-astra`）分别为 `0.40`、`10`；GPT-6 Astra（`gpt-6-astra`）的缓存写入价格为 `12.50`；GPT-6.1 Sol（`gpt-6.1-sol`）的缓存读取价格为 `0.10`、缓存写入价格为 `2.50`；GPT-6.1 Terra（`gpt-6.1-terra`）分别为 `0.05`、`1.25`；GPT-6 Sol（`gpt-6-sol`）分别为 `0.20`、`2.50`；GPT-6 Luna（`gpt-6-luna`）分别为 `0.01`、`0.125`。GPT-6 系列和 GPT-5.6 缓存写入均按输入价格的 `1.25×` 计算，沿用标准 API 等价值及 30 分钟缓存写入口径；不识别 12 小时缓存、Fast、Ultrafast、Batch、Flex 或区域费率。GPT-5.4（包括 `codex-auto-review`）没有独立缓存写入费率，因此按普通输入价格计算；`0.25` 仅用于缓存命中读取。GPT-5.5 没有内置公开缓存写入价格；出现缓存写入 Token 时，该事件不计价。
+GPT-6 系列按正式模型 ID 匹配。GPT-5.4（含 `codex-auto-review`）沿用普通输入价估算缓存写入。估算不区分 12 小时缓存、Fast、Ultrafast、Batch、Flex 或区域费率。
+
+#### 行业专用模型
+
+以下费率来自 [OpenAI 专用模型价目表](https://developers.openai.com/api/docs/pricing#specialized-models)。部分医疗、法律和科研费率为促销价，至少持续至 2026 年 12 月 31 日。
+
+| 模型 ID | 输入 | 缓存读取 | 缓存写入（30 分钟） | 输出 | 长上下文 |
+|---|---:|---:|---:|---:|---|
+| `gpt-6-cyber` | 20.00 | 2.00 | 25.00 | 100.00 | 已公布 |
+| `gpt-5.6-cyber` | 12.50 | 1.25 | 15.625 | 75.00 | 缺价 |
+| `gpt-5.5-cyber-preview` | 12.50 | 1.25 | 缺价 | 75.00 | 缺价 |
+| `gpt-6-rosalind` | 10.00 | 1.00 | 12.50 | 50.00 | 已公布 |
+| `gpt-rosalind-research` | 5.00 | 0.50 | 缺价 | 25.00 | 缺价 |
+| `gpt-rosalind-discovery` | 5.00 | 0.50 | 缺价 | 25.00 | 缺价 |
+| `gpt-6.2-astra-law` | 8.00 | 0.40 | 10.00 | 40.00 | 已公布 |
+| `gpt-6-astra-law` | 10.00 | 1.00 | 缺价 | 50.00 | 已公布 |
+| `gpt-6.3-astra-healthcare` | 8.00 | 0.40 | 10.00 | 40.00 | 已公布 |
+| `gpt-6.2-astra-healthcare` | 8.00 | 0.40 | 10.00 | 40.00 | 已公布 |
+| `gpt-6.2-sol-healthcare` | 2.00 | 0.10 | 2.50 | 10.00 | 已公布 |
+| `gpt-6-astra-healthcare` | 10.00 | 1.00 | 缺价 | 50.00 | 已公布 |
+| `gpt-6.1-sol-healthcare` | 2.00 | 0.10 | 缺价 | 10.00 | 已公布 |
+| `gpt-6.1-terra-healthcare` | 1.00 | 0.05 | 1.25 | 5.00 | 已公布 |
+| `gpt-6-luna-healthcare` | 0.10 | 0.01 | 0.125 | 0.50 | 已公布 |
+
+仅当实际用量涉及缺价项目时，整条记录才记为未计价并中断当前样本段。例如，`gpt-6-astra-law` 没有缓存写入时可正常计价。`gpt-5.6-cyber` 输入超过 `272000` Token 时缺少长上下文费率，不能套用下方倍率。
 
 #### 单次事件费用
 
@@ -189,7 +214,9 @@ E_i = 100 × C_i / ΔP_i
 
 ### 本地开发
 
-`npm run check` 包含前端检查、npm 安全审计和 Rust 检查。审计暂时接受尚无上游修复版的 [picomatch 公告 GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)及其传递影响：保留原始报告并输出警告，允许后续检查和构建继续。其他高危、严重漏洞及审计无法完成的错误仍会阻断；上游修复发布后应升级依赖并移除此例外。
+建议使用 Node.js 24 LTS 和 Rust 1.88.0，与 CI 和发布流程保持一致。
+
+`npm run check` 包含前端检查、npm 安全审计和 Rust 检查。npm 审计遇到临时网络错误时最多尝试 3 次。发现高危或严重漏洞，或审计无法完成时，检查失败。
 
 安装依赖：
 

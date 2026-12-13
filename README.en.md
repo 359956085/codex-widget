@@ -107,24 +107,49 @@ A weekly window is identified as `10080` minutes; reset times drifting by no mor
 
 #### Built-in price table
 
-Price table date: `2026-11-18`. All prices are USD per million Tokens, ordered as input, cached input, and output.
+Prices as of `2026-12-13` are standard short-context API rates in USD per million tokens.
 
-| Model | Input | Cached input | Output |
-|---|---:|---:|---:|
-| [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | 2 | 0.10 | 10 |
-| [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | 8 | 0.40 | 40 |
-| [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) | 10 | 1 | 50 |
-| [GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) | 2 | 0.10 | 10 |
-| [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | 1 | 0.05 | 5 |
-| [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) | 2 | 0.20 | 10 |
-| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 0.10 | 0.01 | 0.50 |
-| [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) | 4 | 0.4 | 20 |
-| [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) | 2 | 0.2 | 12 |
-| [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) | 0.2 | 0.02 | 1.2 |
-| [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5) | 5 | 0.5 | 30 |
-| [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | 2.5 | 0.25 | 15 |
+| Model | Input | Cache read | Cache write (30 min) | Output |
+|---|---:|---:|---:|---:|
+| [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) | 8 | 0.40 | 10 | 40 |
+| [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | 2 | 0.10 | 2.50 | 10 |
+| [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | 8 | 0.40 | 10 | 40 |
+| [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) | 10 | 1 | 12.50 | 50 |
+| [GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) | 2 | 0.10 | 2.50 | 10 |
+| [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | 1 | 0.05 | 1.25 | 5 |
+| [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) | 2 | 0.20 | 2.50 | 10 |
+| [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 0.10 | 0.01 | 0.125 | 0.50 |
+| [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) | 4 | 0.4 | 5 | 20 |
+| [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) | 2 | 0.2 | 2.50 | 12 |
+| [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) | 0.2 | 0.02 | 0.25 | 1.2 |
+| [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5) | 5 | 0.5 | — | 30 |
+| [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | 2.5 | 0.25 | 2.50 | 15 |
 
-GPT-6 models match only their official model IDs. GPT-6.2 Sol (`gpt-6.2-sol`) has cached input priced at `0.10` and cache writes at `2.50`; GPT-6.2 Astra (`gpt-6.2-astra`) uses `0.40` and `10`; GPT-6 Astra (`gpt-6-astra`) has a cache-write price of `12.50`; GPT-6.1 Sol (`gpt-6.1-sol`) has cached input priced at `0.10` and cache writes at `2.50`; GPT-6.1 Terra (`gpt-6.1-terra`) uses `0.05` and `1.25`; GPT-6 Sol (`gpt-6-sol`) uses `0.20` and `2.50`; GPT-6 Luna (`gpt-6-luna`) uses `0.01` and `0.125`. GPT-6 and GPT-5.6 cache writes use `1.25×` the input price. Estimates retain the Standard API-equivalent basis and 30-minute cache-write rates; they do not distinguish 12-hour caching, Fast, Ultrafast, Batch, Flex, or regional rates. GPT-5.4, including `codex-auto-review`, has no separate cache-write rate, so cache writes use the normal input price; `0.25` applies only to cache hits. GPT-5.5 has no built-in public cache-write price, so events containing cache-write Tokens remain unpriced.
+GPT-6 models match only their official IDs. GPT-5.4 (including `codex-auto-review`) uses the regular input rate to estimate cache writes. Estimates do not distinguish 12-hour caching, Fast, Ultrafast, Batch, Flex, or regional rates.
+
+#### Specialized models
+
+These rates come from [OpenAI’s specialized model pricing](https://developers.openai.com/api/docs/pricing#specialized-models). Some healthcare, legal, and research rates are promotional through at least December 31, 2026.
+
+| Model ID | Input | Cache read | Cache write (30 min) | Output | Long context |
+|---|---:|---:|---:|---:|---|
+| `gpt-6-cyber` | 20.00 | 2.00 | 25.00 | 100.00 | Published |
+| `gpt-5.6-cyber` | 12.50 | 1.25 | 15.625 | 75.00 | — |
+| `gpt-5.5-cyber-preview` | 12.50 | 1.25 | — | 75.00 | — |
+| `gpt-6-rosalind` | 10.00 | 1.00 | 12.50 | 50.00 | Published |
+| `gpt-rosalind-research` | 5.00 | 0.50 | — | 25.00 | — |
+| `gpt-rosalind-discovery` | 5.00 | 0.50 | — | 25.00 | — |
+| `gpt-6.2-astra-law` | 8.00 | 0.40 | 10.00 | 40.00 | Published |
+| `gpt-6-astra-law` | 10.00 | 1.00 | — | 50.00 | Published |
+| `gpt-6.3-astra-healthcare` | 8.00 | 0.40 | 10.00 | 40.00 | Published |
+| `gpt-6.2-astra-healthcare` | 8.00 | 0.40 | 10.00 | 40.00 | Published |
+| `gpt-6.2-sol-healthcare` | 2.00 | 0.10 | 2.50 | 10.00 | Published |
+| `gpt-6-astra-healthcare` | 10.00 | 1.00 | — | 50.00 | Published |
+| `gpt-6.1-sol-healthcare` | 2.00 | 0.10 | — | 10.00 | Published |
+| `gpt-6.1-terra-healthcare` | 1.00 | 0.05 | 1.25 | 5.00 | Published |
+| `gpt-6-luna-healthcare` | 0.10 | 0.01 | 0.125 | 0.50 | Published |
+
+A dash means the rate is unavailable. If an event needs a missing rate, the widget marks the entire event as unpriced and starts a new sample segment at the next priced event. For example, `gpt-6-astra-law` can be priced when there are no cache writes. For `gpt-5.6-cyber`, requests above `272000` input tokens have no long-context price, so the multipliers below do not apply.
 
 #### Per-event cost
 
@@ -189,7 +214,9 @@ Disable and enable it again in settings, and make sure your system startup items
 
 ### Development
 
-`npm run check` includes frontend checks, npm security auditing, and Rust checks. The audit temporarily accepts [picomatch advisory GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) and its transitive effects while no upstream fix is available: it preserves the original report, prints a warning, and allows subsequent checks and builds to continue. Other high or critical vulnerabilities and errors that prevent auditing still block the checks. Upgrade the dependency and remove this exception when an upstream fix is released.
+Use Node.js 24 LTS and Rust 1.88.0 to match CI and release builds.
+
+`npm run check` runs frontend checks, npm security auditing, and Rust checks. The npm audit makes up to three attempts for transient network errors. High or critical vulnerabilities and incomplete audits fail the check.
 
 ```powershell
 npm install
